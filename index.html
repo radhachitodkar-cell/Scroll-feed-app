@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ScrollFeed</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#splash{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:16px;transition:opacity .4s}
+#splash h1{color:#fff;font-size:28px;font-weight:800;letter-spacing:-1px}
+#splash p{color:rgba(255,255,255,.45);font-size:13px;text-align:center;line-height:1.65;max-width:240px}
+#start-btn{background:#FE2C55;color:#fff;border:none;border-radius:10px;padding:14px 48px;font-size:16px;font-weight:700;cursor:pointer;margin-top:6px}
+#start-btn:active{opacity:.85}
+#splash-note{font-size:11px;color:rgba(255,255,255,.2)}
+#prog{position:fixed;top:0;left:0;height:3px;background:#FE2C55;z-index:200;width:0%;pointer-events:none}
+#topbar{position:fixed;top:0;left:0;right:0;z-index:100;padding:14px 16px 6px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,.65) 0%,transparent 100%);pointer-events:none}
+.tabs{display:flex;gap:20px}
+.tab{font-size:15px;font-weight:600;color:rgba(255,255,255,.4);padding-bottom:4px;cursor:pointer;pointer-events:auto}
+.tab.on{color:#fff;border-bottom:2.5px solid #fff}
+#timer{font-size:12px;font-weight:600;color:rgba(255,255,255,.9);background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:.5px solid rgba(255,255,255,.2);border-radius:20px;padding:5px 13px}
+#app{position:fixed;inset:0;display:none;background:#000;justify-content:center;align-items:stretch}
+#feed{width:100%;height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.card{position:relative;width:100%;height:100vh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#111;display:block}
+.card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.fallback{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;font-size:130px;pointer-events:none;user-select:none}
+.grd{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.92) 0%,rgba(0,0,0,.25) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)}
+.cat{position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);border:.5px solid rgba(255,255,255,.25);border-radius:20px;padding:5px 15px;white-space:nowrap;font-size:12px;font-weight:500;color:rgba(255,255,255,.92);pointer-events:none}
+.sidebar{position:absolute;right:12px;bottom:100px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:22px}
+.sb-i{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.av{width:46px;height:46px;border-radius:50%;border:2.5px solid #FE2C55;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff}
+.ic{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:.5px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:22px;transition:transform .15s}
+.ic:active{transform:scale(.87)}
+.sc{font-size:11px;font-weight:500;color:rgba(255,255,255,.85)}
+.info{position:absolute;left:14px;right:74px;bottom:58px;z-index:5}
+.usr{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hdl{font-size:14px;font-weight:700;color:#fff}
+.flw{font-size:11px;font-weight:600;border:1.5px solid rgba(255,255,255,.75);border-radius:5px;padding:2px 10px;color:#fff;background:transparent;cursor:pointer;flex-shrink:0}
+.flw.on{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3)}
+.ttl{font-size:13.5px;font-weight:700;color:#fff;line-height:1.4;margin-bottom:4px}
+.cap{font-size:12.5px;color:rgba(255,255,255,.8);line-height:1.55;margin-bottom:7px}
+.aud{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,.65)}
+.disc{display:inline-block;animation:spin 4s linear infinite;font-size:14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vbar{position:absolute;bottom:0;left:0;right:0;height:2.5px;background:rgba(255,255,255,.18);z-index:6;pointer-events:none}
+.vfill{height:100%;background:#FE2C55;width:0%}
+.hpop{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0}
+.hpop span{font-size:90px;transform:scale(0) rotate(-12deg);transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.hpop.show{opacity:1}
+.hpop.show span{transform:scale(1) rotate(0deg)}
+.mute{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;background:rgba(0,0,0,.62);border-radius:50%;width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:28px;opacity:0;transition:opacity .25s;pointer-events:none}
+.mute.show{opacity:1}
+#botnav{position:fixed;bottom:0;left:0;right:0;height:56px;background:rgba(0,0,0,.92);backdrop-filter:blur(14px);border-top:.5px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-around;z-index:100}
+.ni{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.nic{font-size:22px;opacity:.35}
+.nic.on{opacity:1}
+.nlb{font-size:10px;color:rgba(255,255,255,.35)}
+.nlb.on{color:#fff}
+.nplus{width:42px;height:26px;background:#fff;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#000;font-weight:900}
+#end{display:none;position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:9999;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px}
+#end h2{color:#fff;font-size:24px;font-weight:800;margin-bottom:14px}
+#end p{color:rgba(255,255,255,.6);font-size:14px;line-height:1.75;max-width:280px}
+</style>
+</head>
+<body>
+<div id="splash">
+  <div style="font-size:52px">&#128247;</div>
+  <h1>ScrollFeed</h1>
+  <p>Research study &middot; 15-minute video session</p>
+  <button id="start-btn" onclick="go()">&#9654;&nbsp; Start Session</button>
+  <p id="splash-note">Timer begins when you tap Start</p>
+</div>
+<div id="prog"></div>
+<div id="topbar">
+  <div class="tabs"><span class="tab">Following</span><span class="tab on">For You</span></div>
+  <span id="timer">15:00</span>
+</div>
+<div id="app"><div id="feed"></div></div>
+<div id="botnav">
+  <div class="ni"><span class="nic on">&#8861;</span><span class="nlb on">Home</span></div>
+  <div class="ni"><span class="nic">&#128269;</span><span class="nlb">Discover</span></div>
+  <div class="ni"><div class="nplus">&#65291;</div></div>
+  <div class="ni"><span class="nic">&#128236;</span><span class="nlb">Inbox</span></div>
+  <div class="ni"><span class="nic">&#128100;</span><span class="nlb">Me</span></div>
+</div>
+<div id="end">
+  <div style="font-size:60px;margin-bottom:18px">&#9989;</div>
+  <h2>Session complete</h2>
+  <p>Your 15-minute session has ended.<br><br>Please return to the researcher and proceed with the next cognitive task.</p>
+</div>
+<script>
+
+const D=[
+{g:"Travel",e:"\u2708\ufe0f",v:"https://cdn.pixabay.com/video/2015/09/03/439-139153249_tiny.mp4",h:"wanderlust.sana",t:"Santorini sunsets are unreal \ud83c\udf05",c:"Blue domes at golden hour #travel #greece",lk:"482K",cm:"3.1K",bg:"#0a1235"},
+{g:"Travel",e:"\ud83c\udfd4\ufe0f",v:"https://cdn.pixabay.com/video/2018/08/21/17876-285574068_tiny.mp4",h:"altitude.arjun",t:"Mountain peaks above the clouds \u2601\ufe0f",c:"Nothing prepares you for this #himalayas",lk:"671K",cm:"4.2K",bg:"#0d1a2e"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/03/16/2446-158681207_tiny.mp4",h:"bali.bliss",t:"Ocean waves crashing at sunset \ud83c\udf0a",c:"Most peaceful place on earth #ocean #bali",lk:"344K",cm:"2.1K",bg:"#041525"},
+{g:"Travel",e:"\ud83c\udf38",v:"https://cdn.pixabay.com/video/2019/11/19/29351-374440985_tiny.mp4",h:"tokyo.moments",t:"Cherry blossoms in full bloom \ud83c\udf38",c:"Sakura season hits different #japan",lk:"891K",cm:"6.7K",bg:"#1a0a1a"},
+{g:"Travel",e:"\ud83c\udfd5\ufe0f",v:"https://cdn.pixabay.com/video/2016/08/13/4462-178830898_tiny.mp4",h:"desert.nomad",t:"Golden sand dunes at dawn \ud83c\udf04",c:"Sand dunes at sunrise #sahara #desert",lk:"287K",cm:"1.8K",bg:"#1f1008"},
+{g:"Travel",e:"\ud83c\udf3f",v:"https://cdn.pixabay.com/video/2020/04/04/35072-404577458_tiny.mp4",h:"eco.explorer",t:"Lush green forest canopy \ud83c\udf3f",c:"The lungs of the Earth #rainforest",lk:"219K",cm:"1.4K",bg:"#041508"},
+{g:"Travel",e:"\ud83c\udf05",v:"https://cdn.pixabay.com/video/2016/01/04/1442-150690832_tiny.mp4",h:"sunrise.chasers",t:"Sunrise over calm water \ud83c\udf05",c:"Worth waking up at 4am for #sunrise",lk:"509K",cm:"3.3K",bg:"#1a0a00"},
+{g:"Travel",e:"\ud83c\udfe9",v:"https://cdn.pixabay.com/video/2016/11/04/6296-190241277_tiny.mp4",h:"city.frames",t:"City lights at night \u2728",c:"The city never sleeps #citylife",lk:"432K",cm:"2.8K",bg:"#050510"},
+{g:"Travel",e:"\ud83c\udf0c",v:"https://cdn.pixabay.com/video/2016/07/26/4007-176943001_tiny.mp4",h:"stargazer.riya",t:"Milky Way above dark sky \ud83c\udf0c",c:"No light pollution no limits #milkyway",lk:"1.2M",cm:"8.9K",bg:"#010108"},
+{g:"Travel",e:"\ud83c\udfde\ufe0f",v:"https://cdn.pixabay.com/video/2019/10/16/27915-367089427_tiny.mp4",h:"valley.views",t:"Aerial mountain valley view \ud83c\udfde\ufe0f",c:"Perspective from above #drone",lk:"763K",cm:"5.1K",bg:"#081520"},
+{g:"Travel",e:"\ud83c\udf01",v:"https://cdn.pixabay.com/video/2019/03/10/21921-322600568_tiny.mp4",h:"fog.chaser",t:"Morning fog rolls through valley \ud83c\udf01",c:"Mystical mornings #fog #valley",lk:"398K",cm:"2.6K",bg:"#0e1218"},
+{g:"Travel",e:"\ud83c\udfd6\ufe0f",v:"https://cdn.pixabay.com/video/2015/08/08/231-134673038_tiny.mp4",h:"beach.life",t:"Crystal clear beach water \ud83c\udfd6\ufe0f",c:"Turquoise waters call to me #beach",lk:"537K",cm:"3.9K",bg:"#041a1a"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/08/08/4367-177878818_tiny.mp4",h:"wave.rider",t:"Massive waves in slow motion \ud83c\udf0a",c:"Power of the ocean #waves",lk:"1.1M",cm:"7.2K",bg:"#030d1a"},
+{g:"Travel",e:"\ud83c\udf3f",v:"https://cdn.pixabay.com/video/2020/09/27/51686-463499875_tiny.mp4",h:"waterfall",t:"Hidden waterfall in jungle \ud83c\udf3f",c:"Follow the sound of water",lk:"449K",cm:"3.1K",bg:"#041208"},
+{g:"Travel",e:"\ud83c\udf04",v:"https://cdn.pixabay.com/video/2016/10/16/5868-187891601_tiny.mp4",h:"horizon.hunter",t:"Sun setting over horizon \ud83c\udf04",c:"That golden window #sunset",lk:"812K",cm:"5.7K",bg:"#1f0a00"},
+{g:"Travel",e:"\ud83c\udfd5\ufe0f",v:"https://cdn.pixabay.com/video/2016/09/18/5273-184082660_tiny.mp4",h:"island.hopper",t:"Island paradise aerial view \ud83c\udfd5\ufe0f",c:"Some places you have to see #island",lk:"923K",cm:"6.1K",bg:"#040f15"},
+{g:"Travel",e:"\ud83c\udf38",v:"https://cdn.pixabay.com/video/2019/04/04/22827-329036085_tiny.mp4",h:"bloom.chasers",t:"Field of wildflowers \ud83c\udf38",c:"Spring did not disappoint #wildflowers",lk:"671K",cm:"4.5K",bg:"#150415"},
+{g:"Travel",e:"\ud83c\udf32",v:"https://cdn.pixabay.com/video/2015/10/12/784-142628734_tiny.mp4",h:"forest.bather",t:"Sunlight through ancient forest \ud83c\udf32",c:"Forest bathing is real science #forest",lk:"498K",cm:"3.3K",bg:"#041008"},
+{g:"Travel",e:"\ud83d\udeeb",v:"https://cdn.pixabay.com/video/2019/01/14/20633-311237671_tiny.mp4",h:"peak.collector",t:"Drone rises above mountain pass",c:"The view up here changes you #drone",lk:"866K",cm:"5.9K",bg:"#080f18"},
+{g:"Travel",e:"\ud83c\udf05",v:"https://cdn.pixabay.com/video/2016/03/29/2837-160793576_tiny.mp4",h:"dawn.patrol",t:"First light over still lake \ud83c\udf05",c:"Calm before the world wakes up #dawn",lk:"634K",cm:"4.2K",bg:"#100808"},
+{g:"Travel",e:"\u26f5",v:"https://cdn.pixabay.com/video/2015/12/03/1303-148019283_tiny.mp4",h:"sailing.free",t:"Sailboat at open sea \u26f5",c:"No destination just the horizon #sailing",lk:"391K",cm:"2.5K",bg:"#020a14"},
+{g:"Travel",e:"\ud83c\udf0c",v:"https://cdn.pixabay.com/video/2016/04/14/3067-163218023_tiny.mp4",h:"aurora.chaser",t:"Northern lights dancing \ud83c\udf0c",c:"Nature's own light show #aurora",lk:"1.8M",cm:"12.1K",bg:"#000812"},
+{g:"Travel",e:"\u2603\ufe0f",v:"https://cdn.pixabay.com/video/2018/12/13/19935-307133296_tiny.mp4",h:"cold.peaks",t:"Winter mountain landscape \u2603\ufe0f",c:"Silence of snow mountains #winter",lk:"445K",cm:"3.0K",bg:"#0a0f18"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/03/13/2356-158338047_tiny.mp4",h:"deep.blue",t:"Bioluminescent bay at night \ud83d\udc99",c:"Magic is real and it's in this bay #bio",lk:"2.3M",cm:"15.4K",bg:"#000a14"},
+{g:"Travel",e:"\ud83c\udf3a",v:"https://cdn.pixabay.com/video/2019/07/02/25151-347060041_tiny.mp4",h:"tropical.lens",t:"Tropical flowers in slow motion \ud83c\udf3a",c:"Nature's colours are unreal #tropical",lk:"295K",cm:"1.9K",bg:"#150415"},
+{g:"Travel",e:"\ud83d\udc2b",v:"https://cdn.pixabay.com/video/2016/08/30/4698-180723419_tiny.mp4",h:"nomad.lens",t:"Camel caravan at sunset \ud83d\udc2b",c:"A thousand years of this route #camel",lk:"487K",cm:"3.2K",bg:"#180e04"},
+{g:"Travel",e:"\ud83c\udf38",v:"https://cdn.pixabay.com/video/2017/06/02/9572-219700558_tiny.mp4",h:"flower.field",t:"Lavender fields at sunrise \ud83d\udc9c",c:"Provence in July is a dream #lavender",lk:"834K",cm:"5.8K",bg:"#100818"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/08/02/4236-176517226_tiny.mp4",h:"coastal.life",t:"Rocky coastline timelapse \ud83c\udf0a",c:"Sea carved these cliffs over centuries",lk:"367K",cm:"2.3K",bg:"#04101a"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/12/02/6673-193982047_tiny.mp4",h:"storm.watch",t:"Thunderstorm over the ocean \u26c8\ufe0f",c:"Power and beauty in one frame #storm",lk:"677K",cm:"4.6K",bg:"#030810"},
+{g:"Travel",e:"\ud83c\udf0c",v:"https://cdn.pixabay.com/video/2016/07/10/3878-174289668_tiny.mp4",h:"nightsky",t:"Stars wheel above mountain peaks \ud83c\udf0c",c:"Time-lapse of the cosmos #startrails",lk:"921K",cm:"6.3K",bg:"#010108"},
+{g:"Travel",e:"\ud83c\udfd5\ufe0f",v:"https://cdn.pixabay.com/video/2016/10/26/6116-189249042_tiny.mp4",h:"campfire",t:"Campfire under a billion stars \ud83c\udfd5\ufe0f",c:"The original screen time #camping",lk:"934K",cm:"6.4K",bg:"#050308"},
+{g:"Travel",e:"\ud83c\udf3f",v:"https://cdn.pixabay.com/video/2020/05/26/39985-424730999_tiny.mp4",h:"jungle.walk",t:"Jungle path in morning mist \ud83c\udf3f",c:"Every step reveals something new",lk:"319K",cm:"2.1K",bg:"#04100a"},
+{g:"Travel",e:"\ud83d\udeb6",v:"https://cdn.pixabay.com/video/2019/06/04/24012-341153091_tiny.mp4",h:"ridge.runner",t:"Walking along a mountain ridge \ud83e\udd7e",c:"One foot in front of the other #hiking",lk:"362K",cm:"2.4K",bg:"#080c14"},
+{g:"Travel",e:"\ud83d\udcf8",v:"https://cdn.pixabay.com/video/2016/01/13/1600-151764428_tiny.mp4",h:"golden.hour",t:"Photographer chases golden hour \ud83d\udcf8",c:"That light exists for 12 minutes",lk:"541K",cm:"3.7K",bg:"#160c00"},
+{g:"Travel",e:"\ud83d\udc20",v:"https://cdn.pixabay.com/video/2016/04/26/3295-164779617_tiny.mp4",h:"reef.dive",t:"Underwater coral reef world \ud83d\udc20",c:"Another universe below the surface",lk:"743K",cm:"5.2K",bg:"#021015"},
+{g:"Travel",e:"\ud83c\udfde\ufe0f",v:"https://cdn.pixabay.com/video/2016/07/05/3834-173432065_tiny.mp4",h:"canyon.view",t:"Canyon carved by ancient rivers \ud83c\udfde\ufe0f",c:"Millions of years of patience #canyon",lk:"521K",cm:"3.5K",bg:"#1a0e04"},
+{g:"Travel",e:"\u2693",v:"https://cdn.pixabay.com/video/2017/09/26/12239-236497928_tiny.mp4",h:"harbour.dawn",t:"Harbour waking up at dawn \u2693",c:"The quiet before the boats leave",lk:"389K",cm:"2.6K",bg:"#04100a"},
+{g:"Travel",e:"\ud83c\udf3e",v:"https://cdn.pixabay.com/video/2018/05/14/15757-269886817_tiny.mp4",h:"rice.terrace",t:"Rice terraces in morning mist \ud83c\udf3e",c:"Carved by hand over 2000 years #rice",lk:"698K",cm:"4.8K",bg:"#041008"},
+{g:"Travel",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2016/03/13/2356-158338047_tiny.mp4",h:"tide.pools",t:"Tide pools teeming with life \ud83d\udc1a",c:"Tiny worlds at the ocean's edge",lk:"334K",cm:"2.2K",bg:"#031015"},
+{g:"Travel",e:"\ud83c\udf04",v:"https://cdn.pixabay.com/video/2016/07/21/3960-175337895_tiny.mp4",h:"lake.mirror",t:"Perfect mirror lake at sunset \ud83c\udf04",c:"Nature's reflection game is unmatched",lk:"576K",cm:"3.9K",bg:"#100808"},
+{g:"Animals",e:"\ud83e\udd81",v:"https://cdn.pixabay.com/video/2016/08/13/4449-178730527_tiny.mp4",h:"wild.africa",t:"Lion rests on the savannah \ud83e\udd81",c:"King of the plains #lion #africa",lk:"1.8M",cm:"12.1K",bg:"#150a00"},
+{g:"Animals",e:"\ud83d\udc2c",v:"https://cdn.pixabay.com/video/2015/12/11/1489-148990609_tiny.mp4",h:"ocean.play",t:"Dolphin pod leaps from water \ud83d\udc2c",c:"They look SO happy #dolphin #ocean",lk:"2.3M",cm:"15.6K",bg:"#01080f"},
+{g:"Animals",e:"\ud83e\udd8b",v:"https://cdn.pixabay.com/video/2019/07/11/25388-348766063_tiny.mp4",h:"nature.micro",t:"Butterfly lands on flower \ud83e\udd8b",c:"From caterpillar to beauty #butterfly",lk:"1.1M",cm:"7.3K",bg:"#080412"},
+{g:"Animals",e:"\ud83d\udc27",v:"https://cdn.pixabay.com/video/2017/01/07/7531-198424977_tiny.mp4",h:"arctic.tales",t:"Penguin parade across ice \ud83d\udc27",c:"The waddle is peak comedy #penguin",lk:"2.9M",cm:"19.7K",bg:"#060d14"},
+{g:"Animals",e:"\ud83d\udc3a",v:"https://cdn.pixabay.com/video/2019/11/05/28895-371498895_tiny.mp4",h:"wolf.watch",t:"Wolf runs through snowy forest \ud83d\udc3a",c:"The original wild spirit #wolf",lk:"2.2M",cm:"14.9K",bg:"#060810"},
+{g:"Animals",e:"\ud83e\udd85",v:"https://cdn.pixabay.com/video/2016/11/23/6499-193124006_tiny.mp4",h:"raptor.watch",t:"Eagle soars on thermal updraft \ud83e\udd85",c:"Masters of the air #eagle",lk:"1.4M",cm:"9.5K",bg:"#080d14"},
+{g:"Animals",e:"\ud83e\udd92",v:"https://cdn.pixabay.com/video/2019/09/25/27477-363428040_tiny.mp4",h:"tall.tales",t:"Giraffe eats from treetop \ud83e\udd92",c:"Engineering marvel #giraffe #safari",lk:"897K",cm:"6.1K",bg:"#150a00"},
+{g:"Animals",e:"\ud83e\udd9a",v:"https://cdn.pixabay.com/video/2019/09/01/26787-357617696_tiny.mp4",h:"peacock.pride",t:"Peacock spreads magnificent tail \ud83e\udd9a",c:"IRIDESCENT #peacock #feathers",lk:"2.6M",cm:"17.8K",bg:"#040c0a"},
+{g:"Animals",e:"\ud83e\udda9",v:"https://cdn.pixabay.com/video/2016/09/21/5334-184756543_tiny.mp4",h:"pink.parade",t:"Flamingo flock takes flight \ud83e\udda9",c:"Pink clouds made of birds #flamingo",lk:"1.3M",cm:"8.7K",bg:"#14040c"},
+{g:"Animals",e:"\ud83e\udda2",v:"https://cdn.pixabay.com/video/2020/04/15/35742-408754965_tiny.mp4",h:"swan.lake",t:"Swan glides across misty lake \ud83e\udda2",c:"Effortless grace on water #swan",lk:"1.5M",cm:"10.2K",bg:"#080d10"},
+{g:"Animals",e:"\ud83d\udc3b",v:"https://cdn.pixabay.com/video/2015/09/14/568-139889497_tiny.mp4",h:"bear.watch",t:"Bear walks through forest \ud83d\udc3b",c:"Gentle giant in the wilderness #bear",lk:"2.4M",cm:"16.5K",bg:"#0c0800"},
+{g:"Animals",e:"\ud83e\udd93",v:"https://cdn.pixabay.com/video/2019/09/22/27420-362632097_tiny.mp4",h:"stripe.life",t:"Zebra herd runs across plain \ud83e\udd93",c:"Migration season is something else",lk:"1.7M",cm:"11.5K",bg:"#100c04"},
+{g:"Animals",e:"\ud83d\udc0a",v:"https://cdn.pixabay.com/video/2016/07/02/3762-172808831_tiny.mp4",h:"croc.watch",t:"Crocodile lurks in still water \ud83d\udc0a",c:"Unchanged for 200 million years",lk:"1.8M",cm:"12.3K",bg:"#040c04"},
+{g:"Animals",e:"\ud83e\udd9c",v:"https://cdn.pixabay.com/video/2017/10/29/12762-240574571_tiny.mp4",h:"colour.burst",t:"Macaw parrot in tropical canopy \ud83e\udd9c",c:"Nature turned up the saturation",lk:"1.7M",cm:"11.6K",bg:"#080412"},
+{g:"Animals",e:"\ud83e\udd8a",v:"https://cdn.pixabay.com/video/2020/08/09/47424-447618069_tiny.mp4",h:"arctic.fox",t:"Arctic fox in white landscape \u2744\ufe0f",c:"Camouflage perfected #arcticfox",lk:"2.2M",cm:"15.0K",bg:"#08101a"},
+{g:"Animals",e:"\ud83e\udd8b",v:"https://cdn.pixabay.com/video/2020/05/27/40025-424960887_tiny.mp4",h:"emerge",t:"Butterfly emerges from chrysalis \ud83e\udd8b",c:"Patience required for transformation",lk:"6.4M",cm:"43.8K",bg:"#080412"},
+{g:"Animals",e:"\ud83e\udd81",v:"https://cdn.pixabay.com/video/2020/01/29/32009-388348398_tiny.mp4",h:"pride.time",t:"Lion pride rests under acacia \ud83c\udf33",c:"Family nap time #lion #pride",lk:"2.5M",cm:"17.1K",bg:"#140800"},
+{g:"Animals",e:"\ud83d\udc38",v:"https://cdn.pixabay.com/video/2019/06/15/24460-343181701_tiny.mp4",h:"micro.wild",t:"Tree frog on a leaf \ud83d\udc38",c:"Tiny but mighty #frog #macro",lk:"2.8M",cm:"19.1K",bg:"#040c04"},
+{g:"Animals",e:"\ud83e\udd9a",v:"https://cdn.pixabay.com/video/2019/10/21/28153-368444015_tiny.mp4",h:"slow.life",t:"Sloth moves through canopy \ud83e\udd9a",c:"Zero urgency maximum peace #sloth",lk:"5.9M",cm:"40.1K",bg:"#080a04"},
+{g:"Animals",e:"\ud83d\udc2c",v:"https://cdn.pixabay.com/video/2016/10/03/5568-185741779_tiny.mp4",h:"bow.rider",t:"Dolphins ride bow wave \ud83d\udc2c",c:"Free rides are universal #dolphin",lk:"3.8M",cm:"26.0K",bg:"#01080f"},
+{g:"Animals",e:"\ud83e\udd8a",v:"https://cdn.pixabay.com/video/2019/11/21/29419-374765994_tiny.mp4",h:"autumn.fox",t:"Fox plays in autumn leaves \ud83c\udf42",c:"Me in October actually #fox",lk:"3.3M",cm:"22.6K",bg:"#140800"},
+{g:"Animals",e:"\ud83e\udda2",v:"https://cdn.pixabay.com/video/2015/11/22/1076-146643437_tiny.mp4",h:"wings",t:"Swan takes off from water \ud83e\udda2",c:"The takeoff is pure ballet #swan",lk:"1.9M",cm:"13.0K",bg:"#080d10"},
+{g:"Animals",e:"\ud83d\udc18",v:"https://cdn.pixabay.com/video/2019/09/23/27437-363001073_tiny.mp4",h:"mud.bath",t:"Elephant mud bath party \ud83d\udc18",c:"Cooling down and loving life #elephant",lk:"5.8M",cm:"39.7K",bg:"#0a0a08"},
+{g:"Animals",e:"\ud83e\udd85",v:"https://cdn.pixabay.com/video/2017/03/20/8576-209590887_tiny.mp4",h:"raptor.dive",t:"Falcon in full dive \ud83e\udd85",c:"Fastest animal on earth #falcon",lk:"3.8M",cm:"25.9K",bg:"#060d14"},
+{g:"Animals",e:"\ud83d\udc12",v:"https://cdn.pixabay.com/video/2019/04/10/23020-329932021_tiny.mp4",h:"primate",t:"Monkey family together \ud83d\udc12",c:"Social bonds are universal #monkey",lk:"1.3M",cm:"8.9K",bg:"#0c0800"},
+{g:"Animals",e:"\ud83d\udc27",v:"https://cdn.pixabay.com/video/2018/11/15/19398-301264777_tiny.mp4",h:"colony",t:"Penguin colony huddles together \ud83d\udc27",c:"Community is everything #penguin",lk:"2.1M",cm:"14.3K",bg:"#060d14"},
+{g:"Animals",e:"\ud83d\udc1d",v:"https://cdn.pixabay.com/video/2019/07/01/25130-347015960_tiny.mp4",h:"bee.macro",t:"Bee collecting pollen up close \ud83d\udc1d",c:"The most important insect #bee",lk:"1.4M",cm:"9.6K",bg:"#100a00"},
+{g:"Animals",e:"\ud83e\udd9c",v:"https://cdn.pixabay.com/video/2020/06/20/43192-432641208_tiny.mp4",h:"parrot.dance",t:"Parrot bobs to music \ud83e\udd9c",c:"Rhythm is universal #parrot",lk:"4.8M",cm:"32.9K",bg:"#080412"},
+{g:"Animals",e:"\ud83e\udd8a",v:"https://cdn.pixabay.com/video/2016/12/08/6782-194960720_tiny.mp4",h:"forest.fox",t:"Red fox in the snow \u2744\ufe0f\ud83e\udd8a",c:"Pure winter magic #fox #snow",lk:"4.1M",cm:"28.1K",bg:"#150600"},
+{g:"Animals",e:"\ud83e\udd93",v:"https://cdn.pixabay.com/video/2018/12/17/20005-307698831_tiny.mp4",h:"stripe.run",t:"Zebras run along dusty plain \ud83e\udd93",c:"Safety in numbers #zebra #herd",lk:"1.9M",cm:"13.0K",bg:"#100c04"},
+{g:"Animals",e:"\ud83d\udc0b",v:"https://cdn.pixabay.com/video/2019/08/25/26666-356041688_tiny.mp4",h:"ocean.giant",t:"Whale breaks the surface \ud83d\udc0b",c:"The most dramatic entrance #whale",lk:"4.6M",cm:"31.5K",bg:"#01080f"},
+{g:"Animals",e:"\ud83e\udd9a",v:"https://cdn.pixabay.com/video/2020/04/23/36540-413075793_tiny.mp4",h:"hang.on",t:"Baby sloth clings to branch \ud83e\udd9a",c:"Absolute confidence in gravity",lk:"6.1M",cm:"41.8K",bg:"#080a04"},
+{g:"Animals",e:"\ud83d\udc3a",v:"https://cdn.pixabay.com/video/2016/10/26/6113-189246685_tiny.mp4",h:"howling",t:"Wolf howls at full moon \ud83c\udf15",c:"The original group chat #wolf",lk:"4.1M",cm:"28.0K",bg:"#060810"},
+{g:"Animals",e:"\ud83d\udc18",v:"https://cdn.pixabay.com/video/2019/08/19/26424-355180741_tiny.mp4",h:"memory",t:"Elephant herd at river \ud83d\udc18",c:"They remember every path #elephant",lk:"4.3M",cm:"29.4K",bg:"#0a0a08"},
+{g:"Animals",e:"\ud83e\udd8b",v:"https://cdn.pixabay.com/video/2020/01/25/31724-387451975_tiny.mp4",h:"garden.flutter",t:"Butterflies in flower garden \ud83c\udf38\ud83e\udd8b",c:"Nature's most delicate dance",lk:"2.7M",cm:"18.5K",bg:"#100408"},
+{g:"Food",e:"\ud83c\udf55",v:"https://cdn.pixabay.com/video/2019/10/14/27851-366679019_tiny.mp4",h:"pizza.perfect",t:"Wood-fired pizza bubbles in oven \ud83c\udf55",c:"750F oven 90 seconds perfection #pizza",lk:"1.4M",cm:"9.6K",bg:"#1a0500"},
+{g:"Food",e:"\ud83c\udf5c",v:"https://cdn.pixabay.com/video/2016/11/22/6482-192832040_tiny.mp4",h:"ramen.stories",t:"Silky ramen broth poured over noodles \ud83c\udf5c",c:"18 hours in this bowl #ramen",lk:"923K",cm:"6.3K",bg:"#150800"},
+{g:"Food",e:"\ud83e\uddc7",v:"https://cdn.pixabay.com/video/2020/02/07/32561-391004817_tiny.mp4",h:"brunch.goals",t:"Perfect breakfast spread \ud83e\uddc7",c:"The morning ritual that matters #breakfast",lk:"5.8M",cm:"39.7K",bg:"#18100a"},
+{g:"Food",e:"\ud83e\udd69",v:"https://cdn.pixabay.com/video/2018/11/14/19387-301003696_tiny.mp4",h:"grill.master",t:"Steak sizzles on cast iron \ud83e\udd69",c:"Watch that crust form #steak #sizzle",lk:"4.2M",cm:"28.8K",bg:"#150400"},
+{g:"Food",e:"\ud83c\udf69",v:"https://cdn.pixabay.com/video/2018/06/09/16104-273756665_tiny.mp4",h:"bakery.magic",t:"Glaze poured over fresh donuts \ud83c\udf69",c:"I could watch this forever #donut",lk:"1.6M",cm:"11.0K",bg:"#180410"},
+{g:"Food",e:"\ud83c\udf48",v:"https://cdn.pixabay.com/video/2020/03/30/34797-403213025_tiny.mp4",h:"flame.baker",t:"Creme brulee torched to golden crust \ud83c\udf48",c:"The crack is the whole point #creme",lk:"6.1M",cm:"41.8K",bg:"#140a00"},
+{g:"Food",e:"\u2615",v:"https://cdn.pixabay.com/video/2020/01/12/31419-385285895_tiny.mp4",h:"coffee.ritual",t:"Pour-over coffee in slow motion \u2615",c:"The bloom the pour the wait #pourover",lk:"2.5M",cm:"17.1K",bg:"#100800"},
+{g:"Food",e:"\ud83c\udf5d",v:"https://cdn.pixabay.com/video/2020/08/18/47768-450020015_tiny.mp4",h:"pasta.purist",t:"Fresh pasta rolled in kitchen \ud83c\udf5d",c:"00 flour eggs time love #pasta",lk:"3.6M",cm:"24.6K",bg:"#140a00"},
+{g:"Food",e:"\ud83e\uddc1",v:"https://cdn.pixabay.com/video/2018/07/18/17113-280173397_tiny.mp4",h:"pastry.swirl",t:"Perfect buttercream on cupcake \ud83e\uddc1",c:"The SWIRL #buttercream #cake",lk:"4.9M",cm:"33.5K",bg:"#150418"},
+{g:"Food",e:"\ud83e\udd50",v:"https://cdn.pixabay.com/video/2019/07/13/25428-349082090_tiny.mp4",h:"boulangerie",t:"Croissant layers revealed \ud83e\udd50",c:"That lamination took 3 days #croissant",lk:"2.7M",cm:"18.5K",bg:"#14100a"},
+{g:"Food",e:"\ud83c\udf72",v:"https://cdn.pixabay.com/video/2020/02/20/32985-393659010_tiny.mp4",h:"comfort.cook",t:"Slow cooked stew bubbles \ud83c\udf72",c:"8 hours of patience in one pot",lk:"1.8M",cm:"12.3K",bg:"#140800"},
+{g:"Food",e:"\ud83c\udf6f",v:"https://cdn.pixabay.com/video/2020/04/05/35165-404909024_tiny.mp4",h:"honey.pour",t:"Raw honey poured slowly \ud83c\udf6f",c:"Most satisfying pour #honey #asmr",lk:"5.3M",cm:"36.2K",bg:"#141000"},
+{g:"Food",e:"\ud83e\udd69",v:"https://cdn.pixabay.com/video/2019/11/27/29573-375849892_tiny.mp4",h:"smash.king",t:"Smash burger seared in slow motion \ud83c\udf54",c:"The smash the sizzle the steam",lk:"5.3M",cm:"36.2K",bg:"#150400"},
+{g:"Food",e:"\ud83e\udd57",v:"https://cdn.pixabay.com/video/2018/06/14/16201-274637040_tiny.mp4",h:"fresh.greens",t:"Colourful salad tossed in bowl \ud83e\udd57",c:"Every colour of the rainbow #salad",lk:"687K",cm:"4.7K",bg:"#041408"},
+{g:"Food",e:"\ud83c\udf3a",v:"https://cdn.pixabay.com/video/2020/05/18/39387-420968534_tiny.mp4",h:"dessert.bar",t:"Mirror glaze poured over cake \ud83c\udf3a",c:"When dessert is also fine art",lk:"7.2M",cm:"49.3K",bg:"#140018"},
+{g:"Food",e:"\ud83c\udf5c",v:"https://cdn.pixabay.com/video/2020/08/03/47150-444825097_tiny.mp4",h:"noodle.pull",t:"Hand-pulled noodles stretched live \ud83c\udf5c",c:"Physics never looked so delicious",lk:"3.4M",cm:"23.3K",bg:"#150800"},
+{g:"Food",e:"\ud83e\udd5e",v:"https://cdn.pixabay.com/video/2019/04/17/23282-330705049_tiny.mp4",h:"stack.master",t:"Pancake stack with syrup cascade \ud83e\udd5e",c:"Gravity is the best sauce #pancakes",lk:"2.1M",cm:"14.4K",bg:"#141000"},
+{g:"Food",e:"\ud83c\udf55",v:"https://cdn.pixabay.com/video/2019/09/09/26927-359002949_tiny.mp4",h:"cheese.pull",t:"Pizza cheese pull in slow motion \ud83c\udf55",c:"That stretch #cheesepull #pizza",lk:"8.7M",cm:"59.6K",bg:"#1a0500"},
+{g:"Food",e:"\ud83e\uded6",v:"https://cdn.pixabay.com/video/2018/04/11/15334-264082555_tiny.mp4",h:"chai.pour",t:"Tea poured in a graceful arc \ud83e\uded6",c:"The ritual matters as much as the drink",lk:"3.8M",cm:"26.0K",bg:"#100800"},
+{g:"Food",e:"\ud83e\uded5",v:"https://cdn.pixabay.com/video/2019/12/29/31022-382584695_tiny.mp4",h:"fondue.fun",t:"Cheese fondue dip in slow motion \ud83e\uded5",c:"The cheese pull of dreams #fondue",lk:"987K",cm:"6.7K",bg:"#181008"},
+{g:"Food",e:"\ud83c\udf36\ufe0f",v:"https://cdn.pixabay.com/video/2017/09/25/12207-236416462_tiny.mp4",h:"spice.route",t:"Spice market colours \ud83c\udf36\ufe0f",c:"Every colour has a story #spices",lk:"1.6M",cm:"11.0K",bg:"#180400"},
+{g:"Food",e:"\ud83e\uddc3",v:"https://cdn.pixabay.com/video/2019/08/12/26063-352813006_tiny.mp4",h:"juice.press",t:"Fresh oranges pressed into juice \ud83e\uddc3",c:"Morning ritual done right #juice",lk:"1.4M",cm:"9.6K",bg:"#140a00"},
+{g:"Food",e:"\ud83c\udf5f",v:"https://cdn.pixabay.com/video/2020/09/08/50459-457714419_tiny.mp4",h:"frites",t:"Golden fries crisp out of fryer \ud83c\udf5f",c:"The colour and the sound #fries",lk:"892K",cm:"6.1K",bg:"#181000"},
+{g:"Food",e:"\ud83e\udd50",v:"https://cdn.pixabay.com/video/2018/01/10/13757-250419777_tiny.mp4",h:"morning.ritual",t:"Butter melts on warm croissant \ud83e\udd50",c:"Some mornings deserve this",lk:"3.1M",cm:"21.2K",bg:"#141008"},
+{g:"Food",e:"\ud83c\udf6b",v:"https://cdn.pixabay.com/video/2019/08/30/26718-356836042_tiny.mp4",h:"truffle.time",t:"Chocolate truffles rolled in cocoa \ud83c\udf6b",c:"Five ingredients infinite love",lk:"1.3M",cm:"8.9K",bg:"#100400"},
+{g:"Food",e:"\ud83c\udf3f",v:"https://cdn.pixabay.com/video/2016/07/23/3985-175801009_tiny.mp4",h:"herb.garden",t:"Fresh herbs chopped in slow motion \ud83c\udf3f",c:"The smell through the screen #herbs",lk:"897K",cm:"6.1K",bg:"#041008"},
+{g:"Food",e:"\u2615",v:"https://cdn.pixabay.com/video/2019/10/28/28641-369878843_tiny.mp4",h:"latte.art",t:"Barista draws latte art \ud83c\udfa8\u2615",c:"Art in a cup #latteart #barista",lk:"3.4M",cm:"23.3K",bg:"#100800"},
+{g:"Food",e:"\ud83c\udf70",v:"https://cdn.pixabay.com/video/2019/09/25/27490-363448875_tiny.mp4",h:"slice.reveal",t:"Perfect cake slice revealed \ud83c\udf70",c:"That cross section layer moment #cake",lk:"4.7M",cm:"32.1K",bg:"#180410"},
+{g:"Food",e:"\ud83e\uddc1",v:"https://cdn.pixabay.com/video/2020/06/19/43131-432404009_tiny.mp4",h:"frost.swirl",t:"Frosting swirled in slow motion \ud83e\uddc1",c:"Hypnotic and delicious #frosting",lk:"5.1M",cm:"34.9K",bg:"#150418"},
+{g:"Food",e:"\ud83c\udf5d",v:"https://cdn.pixabay.com/video/2017/07/20/10570-226014551_tiny.mp4",h:"pasta.love",t:"Pasta tossed with olive oil \ud83c\udf5d",c:"Simple is best #pasta #olive",lk:"2.1M",cm:"14.4K",bg:"#140a00"},
+{g:"Food",e:"\ud83e\udd69",v:"https://cdn.pixabay.com/video/2019/09/22/27419-362607397_tiny.mp4",h:"bbq.master",t:"BBQ ribs glazed over open fire \ud83e\udd69",c:"Low and slow wins every time #bbq",lk:"2.9M",cm:"19.8K",bg:"#150400"},
+{g:"Food",e:"\ud83c\udf5c",v:"https://cdn.pixabay.com/video/2019/01/21/20780-312479956_tiny.mp4",h:"bowl.steam",t:"Steam rises from hot broth \ud83c\udf5c",c:"Even the steam looks delicious",lk:"1.8M",cm:"12.3K",bg:"#150800"},
+{g:"Food",e:"\ud83e\uddf4",v:"https://cdn.pixabay.com/video/2020/01/25/31714-387374773_tiny.mp4",h:"flatbread",t:"Flatbread rolled and filled \ud83e\uddf4",c:"Street food done perfectly",lk:"1.7M",cm:"11.6K",bg:"#180a00"},
+{g:"Food",e:"\ud83c\udf67",v:"https://cdn.pixabay.com/video/2019/06/25/24890-345319073_tiny.mp4",h:"shave.ice",t:"Snow ice shaved into bowl \ud83c\udf67",c:"Texture that makes no sense #shaveice",lk:"2.6M",cm:"17.8K",bg:"#041018"},
+{g:"Food",e:"\ud83c\udf55",v:"https://cdn.pixabay.com/video/2018/02/06/14199-254625843_tiny.mp4",h:"dough.toss",t:"Pizza dough tossed in air \ud83c\udf55",c:"Confidence of a pizza chef #dough",lk:"6.2M",cm:"42.5K",bg:"#1a0500"},
+{g:"Food",e:"\u2615",v:"https://cdn.pixabay.com/video/2018/09/08/18434-289105688_tiny.mp4",h:"morning.cup",t:"Perfect morning coffee ritual \u2615",c:"The cup that starts everything #coffee",lk:"2.3M",cm:"15.7K",bg:"#100800"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2015/11/03/948-144807812_tiny.mp4",h:"puppy.tail",t:"Puppy discovers its own tail \ud83d\ude02",c:"The DETERMINATION #puppy #tail",lk:"8.4M",cm:"57.5K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/09/26/5428-185716059_tiny.mp4",h:"cat.protest",t:"Cat knocks things off in protest \ud83e\udd23",c:"Full eye contact Deliberate #cat",lk:"12.1M",cm:"82.9K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/10/01/27596-364020773_tiny.mp4",h:"duck.file",t:"Ducks walk in perfect single file \ud83d\ude02",c:"Outstanding organisation skills #ducks",lk:"7.1M",cm:"48.7K",bg:"#04080c"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2015/12/29/1440-150060034_tiny.mp4",h:"dog.jump",t:"Dog miscalculates every jump \ud83e\udd23",c:"Confidence over skill #dog #jump",lk:"7.8M",cm:"53.4K",bg:"#100c00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/11/07/6339-190713697_tiny.mp4",h:"cat.box",t:"Cat squeezes into impossible box \ud83d\ude02",c:"If I fits I sits #cat #box",lk:"7.6M",cm:"52.1K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2017/12/12/13524-248079898_tiny.mp4",h:"bird.steal",t:"Crow steals things systematically \ud83e\udd23",c:"The planning involved is concerning",lk:"6.9M",cm:"47.3K",bg:"#0a0a08"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2020/02/22/33069-394081453_tiny.mp4",h:"cat.critic",t:"Cat is unhappy with singing \ud83d\ude02",c:"Honest feedback no filter #cat",lk:"8.1M",cm:"55.5K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2019/04/28/23669-333250282_tiny.mp4",h:"goat.drama",t:"Fainting goats being dramatic \ud83e\udd23",c:"Nature's gift to comedy #goat",lk:"8.9M",cm:"61.0K",bg:"#0a0c00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/05/14/3326-165839831_tiny.mp4",h:"pigeon.boss",t:"Pigeon absolutely owns the street \ud83d\ude02",c:"Confidence level pigeon #pigeon",lk:"6.2M",cm:"42.5K",bg:"#08080c"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2018/05/20/15877-271114082_tiny.mp4",h:"corgi.zoom",t:"Corgi zooms with zero traction \ud83e\udd23",c:"No grip full speed zero regrets",lk:"17.3M",cm:"118.5K",bg:"#100c00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/01/27/1912-152809665_tiny.mp4",h:"dog.splash",t:"Dog dives in then shakes on everyone \ud83d\ude02",c:"Worth it for the swim #dog",lk:"9.4M",cm:"64.4K",bg:"#04080c"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/09/07/5152-181953820_tiny.mp4",h:"cat.judge",t:"Cat stares disapprovingly at everything \ud83e\udd23",c:"5 out of 10 needs work #cat",lk:"9.2M",cm:"63.0K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/09/07/26817-358434440_tiny.mp4",h:"duck.chase",t:"Duck chases everyone down the street \ud83d\ude02",c:"Unbothered running things #duck",lk:"5.4M",cm:"37.0K",bg:"#08080c"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/01/01/1380-150350673_tiny.mp4",h:"dog.victory",t:"Dog does victory lap for no reason \ud83e\udd23",c:"Happiness cannot be contained #dog",lk:"11.3M",cm:"77.5K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2020/07/08/44742-438096057_tiny.mp4",h:"cat.rain",t:"Cat absolutely baffled by raindrops \ud83d\ude02",c:"A mystery worthy of investigation #cat",lk:"10.7M",cm:"73.3K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2015/08/09/246-135018178_tiny.mp4",h:"hamster.wheel",t:"Hamster running wheel with zero chill \ud83e\udd23",c:"Training for what #hamster #wheel",lk:"6.7M",cm:"45.9K",bg:"#0c1000"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/08/30/4706-180745994_tiny.mp4",h:"dog.water",t:"Dog drinks water most inefficiently \ud83d\ude02",c:"Technique needs work #dog #water",lk:"10.3M",cm:"70.6K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/03/10/2210-158046406_tiny.mp4",h:"bird.opinion",t:"Bird has strong opinions \ud83e\udd23",c:"No filter ever #bird #attitude",lk:"5.8M",cm:"39.7K",bg:"#08080a"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2017/07/28/10766-228047052_tiny.mp4",h:"puppy.mirror",t:"Puppy meets his reflection \ud83d\ude02",c:"INTRUDER #puppy #mirror",lk:"14.6M",cm:"100.0K",bg:"#100c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2018/11/14/19381-300994574_tiny.mp4",h:"duck.snob",t:"Duck walks past everyone with disdain \ud83e\udd23",c:"Did not say good morning #duck",lk:"6.2M",cm:"42.5K",bg:"#04080c"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/07/14/25438-349183551_tiny.mp4",h:"dog.sofa",t:"Dog refuses to move from sofa \ud83d\ude02",c:"Peaceful protest effective #dog",lk:"7.3M",cm:"50.0K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2015/10/20/836-143498013_tiny.mp4",h:"squirrel",t:"Squirrel makes off with entire prize \ud83e\udd23",c:"Calculated criminal zero remorse",lk:"8.7M",cm:"59.6K",bg:"#0a0a00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/03/24/2618-160161289_tiny.mp4",h:"cat.sleep",t:"Cat falls asleep sitting up slowly \ud83d\ude02",c:"Installing Please wait #cat",lk:"5.8M",cm:"39.7K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2019/12/27/30963-382175034_tiny.mp4",h:"dog.song",t:"Dog hears song and joins in \ud83e\udd23",c:"He has been waiting for this #dog",lk:"13.1M",cm:"89.7K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2016/10/06/5617-186120736_tiny.mp4",h:"duck.puddle",t:"Duck finds tiniest puddle and thrives \ud83d\ude02",c:"Ambition is relative #duck",lk:"7.1M",cm:"48.7K",bg:"#040810"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2018/03/01/14464-258519600_tiny.mp4",h:"cat.gravity",t:"Cat tests gravity with one paw \ud83e\udd23",c:"Research purposes only #cat",lk:"12.3M",cm:"84.3K",bg:"#0c0800"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/09/11/26918-359486820_tiny.mp4",h:"dog.tail",t:"Dog chases tail for 20 seconds \ud83d\ude02",c:"So close every time #dog #tail",lk:"9.1M",cm:"62.3K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/12/29/7135-198123929_tiny.mp4",h:"bird.sandwich",t:"Bird steals entire sandwich \ud83e\udd23",c:"Bold and we respect it #bird",lk:"11.4M",cm:"78.1K",bg:"#0a0a08"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2020/05/18/39396-421000649_tiny.mp4",h:"dog.downhill",t:"Dog outruns legs going downhill \ud83d\ude02",c:"The legs stopped listening #dog",lk:"13.1M",cm:"89.7K",bg:"#0c0c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2018/07/22/17190-280868234_tiny.mp4",h:"goose.park",t:"Goose chases everyone out of park \ud83e\udd23",c:"No warning given #goose #chaos",lk:"15.2M",cm:"104K",bg:"#04080a"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/11/08/29020-371788484_tiny.mp4",h:"cat.spin",t:"Cat spins 7 times before sitting \ud83d\ude02",c:"Installing Please wait #cat #circles",lk:"5.8M",cm:"39.7K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2020/04/26/36673-413834920_tiny.mp4",h:"dog.puddle",t:"Dog leaps into puddle fully \ud83e\udd23",c:"Zero hesitation maximum puddle #dog",lk:"10.9M",cm:"74.7K",bg:"#040810"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2017/06/22/9964-223146834_tiny.mp4",h:"bunny.zoom",t:"Bunny does binkies across garden \ud83d\ude02",c:"Pure unbridled joy #bunny",lk:"8.6M",cm:"58.9K",bg:"#04100a"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2019/08/21/26512-355442534_tiny.mp4",h:"pigeon.walk",t:"Pigeon walks faster than everyone \ud83e\udd23",c:"Important pigeon business #pigeon",lk:"6.2M",cm:"42.5K",bg:"#08080c"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2015/12/10/1477-148901736_tiny.mp4",h:"cat.suspicious",t:"Cat finds bag suspicious and attacks \ud83d\ude02",c:"Threat assessed defeated #cat",lk:"9.4M",cm:"64.4K",bg:"#0a0010"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2020/02/14/32776-392204855_tiny.mp4",h:"squirrel.feeder",t:"Squirrel dismantles bird feeder \ud83e\udd23",c:"Engineering degree acquired",lk:"14.1M",cm:"96.6K",bg:"#0a0a00"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2018/09/29/18793-291855527_tiny.mp4",h:"dog.hiccup",t:"Dog gets hiccups and panics \ud83d\ude02",c:"Betrayal of one's own body #dog",lk:"14.6M",cm:"100.0K",bg:"#100c00"},
+{g:"Funny",e:"\ud83e\udd23",v:"https://cdn.pixabay.com/video/2016/07/29/4095-177229034_tiny.mp4",h:"duck.waddle",t:"Duck tries to hurry but can only waddle \ud83e\udd23",c:"I AM going fast #duck #waddle",lk:"7.9M",cm:"54.1K",bg:"#040810"},
+{g:"Funny",e:"\ud83d\ude02",v:"https://cdn.pixabay.com/video/2019/05/21/23966-338455831_tiny.mp4",h:"cat.laser",t:"Cat fixated on laser dot \ud83d\ude02",c:"The dot will be caught today #cat",lk:"8.2M",cm:"56.2K",bg:"#0a0010"},
+{g:"Storytelling",e:"\ud83d\udcd6",v:"https://cdn.pixabay.com/video/2016/09/27/5450-185835047_tiny.mp4",h:"baker.life",t:"Quit my job to bake sourdough \ud83d\udcd6",c:"Best decision I ever made #sourdough",lk:"2.3M",cm:"15.8K",bg:"#100800"},
+{g:"Storytelling",e:"\ud83c\udf0d",v:"https://cdn.pixabay.com/video/2015/11/18/1037-146110019_tiny.mp4",h:"she.wanders",t:"Solo female traveler - the truth \ud83c\udf0d",c:"Honest after 30 countries #solotravel",lk:"1.8M",cm:"12.3K",bg:"#080c14"},
+{g:"Storytelling",e:"\ud83d\udc8c",v:"https://cdn.pixabay.com/video/2020/06/12/42624-430628399_tiny.mp4",h:"heritage.hunt",t:"Found grandmother's 1962 love letters \ud83d\udc8c",c:"Hidden in a trunk since 1962 #letters",lk:"4.1M",cm:"28.1K",bg:"#0c0800"},
+{g:"Storytelling",e:"\ud83c\udfe5",v:"https://cdn.pixabay.com/video/2020/09/01/49904-455017888_tiny.mp4",h:"recover.loud",t:"Surviving burnout - what nobody tells you",c:"The signs I completely missed #burnout",lk:"5.7M",cm:"39.1K",bg:"#040814"},
+{g:"Storytelling",e:"\ud83d\udc15",v:"https://cdn.pixabay.com/video/2019/09/16/27138-361059011_tiny.mp4",h:"paw.project",t:"Rescue dog's transformation in 6 months \ud83d\udc15",c:"From terrified to trusting #rescue",lk:"7.2M",cm:"49.3K",bg:"#0c0800"},
+{g:"Storytelling",e:"\ud83c\udf93",v:"https://cdn.pixabay.com/video/2020/07/27/46522-443327267_tiny.mp4",h:"first.gen",t:"First generation college student story \ud83c\udf93",c:"Parents didn't know what a degree was",lk:"3.4M",cm:"23.3K",bg:"#080414"},
+{g:"Storytelling",e:"\ud83c\udf31",v:"https://cdn.pixabay.com/video/2018/05/30/16073-272804793_tiny.mp4",h:"urban.farmer",t:"Started a terrace farm in my city \ud83c\udf31",c:"12 vegetable varieties in 400 sq ft",lk:"2.1M",cm:"14.4K",bg:"#04100a"},
+{g:"Storytelling",e:"\ud83d\udc94",v:"https://cdn.pixabay.com/video/2019/03/04/21736-321302040_tiny.mp4",h:"heal.loud",t:"Learning to be okay being alone \ud83d\udc94",c:"The thing nobody taught us #healing",lk:"6.8M",cm:"46.6K",bg:"#100410"},
+{g:"Storytelling",e:"\ud83c\udfd4\ufe0f",v:"https://cdn.pixabay.com/video/2018/10/23/19023-297073551_tiny.mp4",h:"age.limit",t:"70-year-old summits Everest Base Camp \ud83c\udfd4\ufe0f",c:"Her first passport was at 65 #inspire",lk:"3.9M",cm:"26.7K",bg:"#08101a"},
+{g:"Storytelling",e:"\ud83c\udfb5",v:"https://cdn.pixabay.com/video/2015/12/21/1330-149459285_tiny.mp4",h:"late.bloomer",t:"Street musician discovered at 54 \ud83c\udfb5",c:"Playing 20 years before anyone noticed",lk:"2.7M",cm:"18.5K",bg:"#0c0414"},
+{g:"Storytelling",e:"\ud83c\udf1f",v:"https://cdn.pixabay.com/video/2016/02/10/2027-154685888_tiny.mp4",h:"change.maker",t:"Built a library for 500 villages \ud83c\udf1f",c:"No degree Just books and a bicycle",lk:"4.5M",cm:"30.8K",bg:"#100a00"},
+{g:"Storytelling",e:"\ud83d\udcbc",v:"https://cdn.pixabay.com/video/2019/11/04/28837-371259218_tiny.mp4",h:"startup.real",t:"Failed 3 businesses before one worked \ud83d\udcbc",c:"The lessons were expensive #startup",lk:"3.1M",cm:"21.2K",bg:"#080414"},
+{g:"Storytelling",e:"\ud83c\udf97\ufe0f",v:"https://cdn.pixabay.com/video/2016/03/06/2143-157605143_tiny.mp4",h:"stronger",t:"Cancer survivor runs her first marathon \ud83c\udf97\ufe0f",c:"Three years ago she couldn't walk",lk:"8.1M",cm:"55.5K",bg:"#0f0004"},
+{g:"Storytelling",e:"\ud83e\udde0",v:"https://cdn.pixabay.com/video/2020/05/08/38427-418208226_tiny.mp4",h:"mental.real",t:"Living with OCD - what it's actually like",c:"Not what TV shows you #ocd",lk:"4.6M",cm:"31.5K",bg:"#040814"},
+{g:"Storytelling",e:"\ud83d\udc74",v:"https://cdn.pixabay.com/video/2016/10/27/6133-189414742_tiny.mp4",h:"camino",t:"Man walks 1000km pilgrimage at 80 \ud83d\udc74",c:"Promised his wife he'd do it #camino",lk:"5.3M",cm:"36.3K",bg:"#0c0800"},
+{g:"Storytelling",e:"\ud83c\udf3a",v:"https://cdn.pixabay.com/video/2020/02/17/32860-392663219_tiny.mp4",h:"flower.seller",t:"Flower seller's day starts at 4am \ud83c\udf3a",c:"She's been there since you were asleep",lk:"2.4M",cm:"16.4K",bg:"#100010"},
+{g:"Storytelling",e:"\ud83c\udfad",v:"https://cdn.pixabay.com/video/2017/01/24/7814-200581020_tiny.mp4",h:"found.diary",t:"Found a 1972 diary in my new flat \ud83c\udfad",c:"A whole life I'll never know #mystery",lk:"6.7M",cm:"45.9K",bg:"#0c0600"},
+{g:"Storytelling",e:"\ud83c\udfe1",v:"https://cdn.pixabay.com/video/2019/08/03/25897-350824019_tiny.mp4",h:"city.village",t:"Moved from city to village - year 1 \ud83c\udfe1",c:"Everything they said was wrong #village",lk:"3.2M",cm:"21.9K",bg:"#04100a"},
+{g:"Storytelling",e:"\ud83c\udfbb",v:"https://cdn.pixabay.com/video/2015/11/25/1154-147059484_tiny.mp4",h:"art.loss",t:"Art made from what was left behind \ud83c\udfbb",c:"Creation from destruction #art",lk:"6.1M",cm:"41.8K",bg:"#08080c"},
+{g:"Storytelling",e:"\ud83e\uddb9",v:"https://cdn.pixabay.com/video/2019/06/06/24114-341660631_tiny.mp4",h:"para.sport",t:"Paralympic swimmer - the full story \ud83e\uddb9",c:"The accident was the beginning",lk:"5.4M",cm:"37.0K",bg:"#04080f"},
+{g:"Storytelling",e:"\u2615",v:"https://cdn.pixabay.com/video/2020/03/06/33524-397059067_tiny.mp4",h:"silver.start",t:"Coffee shop employs only senior citizens \u2615",c:"Forced to retire too early #elderly",lk:"3.7M",cm:"25.3K",bg:"#100800"},
+{g:"Storytelling",e:"\ud83c\udfe0",v:"https://cdn.pixabay.com/video/2016/10/15/5855-187698591_tiny.mp4",h:"self.built",t:"Woman builds her own house \ud83c\udfe0",c:"YouTube mud bricks 18 months #selfbuilt",lk:"4.3M",cm:"29.5K",bg:"#0c0600"},
+{g:"Storytelling",e:"\u270f\ufe0f",v:"https://cdn.pixabay.com/video/2020/07/17/45927-441104100_tiny.mp4",h:"tiny.teacher",t:"10-year-old teaches coding to elders \u270f\ufe0f",c:"He said they just need more time",lk:"7.8M",cm:"53.4K",bg:"#100800"},
+{g:"Storytelling",e:"\ud83c\udf0a",v:"https://cdn.pixabay.com/video/2015/11/30/1220-147793547_tiny.mp4",h:"ocean.keeper",t:"Surfer who cleans beach every session \ud83c\udf0a",c:"10 years never stopped #ocean",lk:"2.6M",cm:"17.8K",bg:"#02080f"},
+{g:"Storytelling",e:"\ud83c\udf3e",v:"https://cdn.pixabay.com/video/2019/09/23/27439-363013491_tiny.mp4",h:"women.farm",t:"Women-led cooperative farming \ud83c\udf3e",c:"200 acres zero excuses #women",lk:"2.9M",cm:"19.9K",bg:"#041008"},
+{g:"Storytelling",e:"\ud83d\udd2d",v:"https://cdn.pixabay.com/video/2016/07/21/3960-175337895_tiny.mp4",h:"asteroid",t:"Farmer's daughter discovers asteroid \ud83d\udd2d",c:"From a gifted telescope to NASA",lk:"4.9M",cm:"33.6K",bg:"#010410"},
+{g:"Storytelling",e:"\ud83d\udca1",v:"https://cdn.pixabay.com/video/2019/03/05/21751-321380483_tiny.mp4",h:"curious.mind",t:"Rickshaw driver who reads philosophy \ud83d\udca1",c:"Has read 400 books in 12 years",lk:"6.4M",cm:"43.8K",bg:"#100800"},
+{g:"Storytelling",e:"\ud83c\udf19",v:"https://cdn.pixabay.com/video/2016/09/08/5182-182248427_tiny.mp4",h:"night.nurse",t:"Night shift nurse - what nobody sees \ud83c\udf19",c:"The 3am shift is its own world",lk:"7.3M",cm:"50.0K",bg:"#020410"},
+{g:"Storytelling",e:"\ud83e\uddf3",v:"https://cdn.pixabay.com/video/2020/04/10/35434-406048640_tiny.mp4",h:"human.story",t:"Refugee child becomes architect \ud83e\uddf3",c:"Designs homes because he once had none",lk:"4.2M",cm:"28.8K",bg:"#040814"},
+{g:"Storytelling",e:"\ud83d\udc83",v:"https://cdn.pixabay.com/video/2019/11/01/28759-371040064_tiny.mp4",h:"late.dancer",t:"Started classical dance at 45 \ud83d\udc83",c:"My daughter dared me to try #dance",lk:"2.2M",cm:"15.1K",bg:"#100008"},
+{g:"Storytelling",e:"\ud83d\udcf8",v:"https://cdn.pixabay.com/video/2016/09/20/5312-184663551_tiny.mp4",h:"city.witness",t:"Street photographer - 20 years one city \ud83d\udcf8",c:"One city 200000 frames",lk:"3.5M",cm:"24.0K",bg:"#080808"},
+{g:"Storytelling",e:"\ud83c\udf0d",v:"https://cdn.pixabay.com/video/2016/02/22/2204-156210082_tiny.mp4",h:"teach.rural",t:"Teaching in school with no electricity \ud83c\udf0d",c:"15 years zero complaints #teacher",lk:"3.8M",cm:"26.0K",bg:"#040c0a"},
+{g:"Storytelling",e:"\ud83c\udfa4",v:"https://cdn.pixabay.com/video/2019/08/26/26688-356159490_tiny.mp4",h:"find.voice",t:"Found their voice after years of silence \ud83c\udfa4",c:"The first time I sang in public",lk:"5.2M",cm:"35.6K",bg:"#0c0418"},
+{g:"Storytelling",e:"\ud83c\udf3f",v:"https://cdn.pixabay.com/video/2020/01/08/31284-384237282_tiny.mp4",h:"forest.ranger",t:"Forest ranger's 40-year climate witness \ud83c\udf3f",c:"I've watched the forest change #climate",lk:"2.8M",cm:"19.2K",bg:"#041008"},
+{g:"Storytelling",e:"\ud83d\udc3e",v:"https://cdn.pixabay.com/video/2019/09/03/26760-357148696_tiny.mp4",h:"blind.dog",t:"Blind dog memorises every inch of home \ud83d\udc3e",c:"Doesn't know she's blind. We don't tell her.",lk:"5.9M",cm:"40.4K",bg:"#0c0800"},
+{g:"Storytelling",e:"\ud83c\udfa8",v:"https://cdn.pixabay.com/video/2020/01/05/31170-383749434_tiny.mp4",h:"cave.artist",t:"Artist who lives in a cave by choice \ud83c\udfa8",c:"He's been here 20 years By choice #artist",lk:"1.6M",cm:"11.0K",bg:"#0c0400"},
+{g:"Storytelling",e:"\ud83c\udf3a",v:"https://cdn.pixabay.com/video/2019/07/21/25627-350528490_tiny.mp4",h:"tribal.dance",t:"800-year-old tribal dance tradition \ud83c\udf3a",c:"Learned at 7 taught 200 children #tribal",lk:"3.1M",cm:"21.2K",bg:"#140008"},
+{g:"Storytelling",e:"\ud83d\udee5\ufe0f",v:"https://cdn.pixabay.com/video/2016/09/28/5471-185949985_tiny.mp4",h:"eco.turn",t:"Fisherman switches to ecotourism \ud83d\udee5\ufe0f",c:"Same boat different livelihood #change",lk:"1.6M",cm:"11.0K",bg:"#020a10"},
+{g:"Storytelling",e:"\ud83d\udd2c",v:"https://cdn.pixabay.com/video/2018/05/12/15722-269566267_tiny.mp4",h:"alt.path",t:"PhD dropout becomes permaculture farmer \ud83d\udd2c",c:"Decision felt wrong then slowly right",lk:"1.7M",cm:"11.6K",bg:"#04100a"},
+{g:"Storytelling",e:"\u2728",v:"https://cdn.pixabay.com/video/2019/06/18/24573-343881781_tiny.mp4",h:"light.worker",t:"Social worker's 25 years on frontline \u2728",c:"Still here Still showing up #socialwork",lk:"4.8M",cm:"32.9K",bg:"#080410"},
+{g:"Storytelling",e:"\ud83c\udf0f",v:"https://cdn.pixabay.com/video/2019/12/09/30447-379600073_tiny.mp4",h:"world.walk",t:"Man has been walking the world 10 years \ud83c\udf0f",c:"Left with a backpack Has not stopped",lk:"6.1M",cm:"41.8K",bg:"#040810"}
+];
+const AVC=['#FE2C55','#FF9800','#4CAF50','#2196F3','#9C27B0','#FF5722','#00BCD4','#E91E63'];
+let muted=false,timerInt=null,secs=900;
+const FEED=[...D].sort(()=>Math.random()-.5);
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    const v=e.target.querySelector('video');
+    if(!v)return;
+    if(e.isIntersecting){
+      v.play().catch(()=>{});
+      const bar=e.target.querySelector('.vfill');
+      if(bar){
+        v._raf&&cancelAnimationFrame(v._raf);
+        const t=()=>{
+          if(v.duration)bar.style.width=(v.currentTime/v.duration*100)+'%';
+          v._raf=requestAnimationFrame(t);
+        };t();
+      }
+    } else {
+      v.pause();v.currentTime=0;
+      v._raf&&cancelAnimationFrame(v._raf);
+    }
+  });
+},{threshold:.65});
+
+function go(){
+  document.getElementById('splash').style.opacity='0';
+  setTimeout(()=>{
+    document.getElementById('splash').style.display='none';
+    document.getElementById('app').style.display='flex';
+  },420);
+  build();
+  timerInt=setInterval(()=>{
+    secs--;
+    const m=Math.floor(secs/60),s=secs%60;
+    document.getElementById('timer').textContent=m+':'+(s<10?'0':'')+s;
+    document.getElementById('prog').style.width=((900-secs)/900*100)+'%';
+    if(secs<=0){clearInterval(timerInt);document.getElementById('end').style.display='flex';}
+  },1000);
+}
+
+function build(){
+  const feed=document.getElementById('feed');
+  FEED.forEach((d,i)=>{
+    const card=document.createElement('div');
+    card.className='card';
+    card.style.background=d.bg||'#111';
+
+    const fb=document.createElement('div');
+    fb.className='fallback';
+    fb.textContent=d.e;
+    card.appendChild(fb);
+
+    const vid=document.createElement('video');
+    vid.loop=true;vid.muted=false;vid.playsInline=true;
+    vid.setAttribute('playsinline','');
+    vid.preload='none';
+    vid.src=d.v;
+    card.appendChild(vid);
+
+    const grd=document.createElement('div');grd.className='grd';card.appendChild(grd);
+
+    const cat=document.createElement('div');
+    cat.className='cat';cat.textContent=d.e+' '+d.g;
+    card.appendChild(cat);
+
+    const muteEl=document.createElement('div');
+    muteEl.className='mute';muteEl.textContent='🔇';
+    card.appendChild(muteEl);
+
+    const vbar=document.createElement('div');
+    vbar.className='vbar';vbar.innerHTML='<div class="vfill"></div>';
+    card.appendChild(vbar);
+
+    const uc=AVC[i%AVC.length];
+    const sb=document.createElement('div');sb.className='sidebar';
+    sb.innerHTML=`<div class="sb-i"><div class="av" style="background:${uc}">${d.h[0].toUpperCase()}</div></div>
+<div class="sb-i"><div class="ic" id="h${i}">❤️</div><span class="sc">${d.lk}</span></div>
+<div class="sb-i"><div class="ic">💬</div><span class="sc">${d.cm}</span></div>
+<div class="sb-i"><div class="ic">➦</div><span class="sc">Share</span></div>
+<div class="sb-i"><div class="ic">⋯</div></div>`;
+    card.appendChild(sb);
+
+    const info=document.createElement('div');info.className='info';
+    info.innerHTML=`<div class="usr"><span class="hdl">@${d.h}</span>
+<button class="flw" onclick="this.classList.toggle('on');this.textContent=this.classList.contains('on')?'Following':'Follow'">Follow</button></div>
+<div class="ttl">${d.t}</div><div class="cap">${d.c}</div>
+<div class="aud"><span class="disc">♪</span>&nbsp;Original sound · ${d.h}</div>`;
+    card.appendChild(info);
+
+    const burst=document.createElement('div');burst.className='hpop';
+    burst.innerHTML='<span>❤️</span>';card.appendChild(burst);
+    feed.appendChild(card);
+
+    let last=0;
+    card.addEventListener('click',e=>{
+      if(e.target.closest('.sidebar')||e.target.closest('.info')||e.target.closest('.cat')||e.target.closest('.flw'))return;
+      const now=Date.now(),gap=now-last;
+      if(gap<320){
+        burst.classList.add('show');
+        setTimeout(()=>burst.classList.remove('show'),750);
+        const h=document.getElementById('h'+i);
+        if(h){h.style.transform='scale(1.45)';setTimeout(()=>h.style.transform='',200);}
+      } else {
+        setTimeout(()=>{
+          if(Date.now()-last>=300){
+            muted=!muted;
+            document.querySelectorAll('video').forEach(v=>v.muted=muted);
+            muteEl.textContent=muted?'🔇':'🔊';
+            muteEl.classList.add('show');
+            setTimeout(()=>muteEl.classList.remove('show'),900);
+          }
+        },300);
+      }
+      last=now;
+    });
+    io.observe(card);
+  });
+}
+</script>
+</body>
+</html>
